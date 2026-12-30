@@ -1,6 +1,8 @@
 #include <arpa/inet.h>
+#include <cstddef>
 #include <netinet/in.h>
 #include <sys/_endian.h>
+#include <sys/_types/_ssize_t.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -28,9 +30,35 @@ int main() {
 		perror("listen");
 		return 1;
 	}
+	std::cout << "waiting for a caller..." << std::endl;
+	int client_fd = accept(listen_fd, nullptr, nullptr);
 
-	std::cout << "listening on 9000, press Enter to quit" << std::endl;
-	std::cin.get();
+	if (client_fd == -1) {
+		perror("accept");
+		return 1;
+	}
+
+	std::cout << "caller connected, client_fd = " << client_fd << std::endl;
+
+	char buffer[4];
+	while (true) {
+		ssize_t bytes_read = read(client_fd, buffer, sizeof(buffer));
+
+		if (bytes_read == -1) {
+			perror("read");
+			return 1;
+		}
+
+		if (bytes_read == 0) {
+			std::cout << "caller hung up" << std::endl;
+			break;
+		} else {
+			std::cout << "received " << bytes_read << " bytes: ";
+			std::cout.write(buffer, bytes_read);
+		}
+	}
+
+	close(client_fd);
 	close(listen_fd);
 	return 0;
 }
